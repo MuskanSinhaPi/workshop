@@ -83,6 +83,12 @@ body::after{content:"";position:fixed;top:0;bottom:0;right:11px;width:2px;backgr
 #owner{border:0;background:none;color:inherit;text-decoration:underline;margin-left:1rem}
 article:has(.leds) .wrap{padding-inline:clamp(2.75rem,6vw,4.5rem)}
 article:has(.leds){padding-top:6rem}
+#list{display:flex;overflow-x:auto;gap:1.5rem;scroll-snap-type:x mandatory;scroll-padding-inline:1.5rem;padding-block:.8rem 2rem}
+.card{flex:0 0 min(17rem,75vw);scroll-snap-align:start}
+.screen{position:relative}
+.count{position:absolute;top:.5rem;right:.5rem;background:#000b;color:#fff;border-radius:1rem;padding:.1rem .6rem;font-size:.85rem;pointer-events:none}
+article .wrap.num{display:block;margin-top:2rem;text-align:center;font-size:.9rem;opacity:.8}
+.card .num{margin-top:auto;padding-top:.6rem;border-top:1px solid #fff8f055;font-size:.85rem;text-align:center}
 footer{padding:4rem 0;color:var(--soft)}
 @media (max-width:44rem){header{padding:3rem 0}article{padding:3.5rem 0}article .wrap{grid-template-columns:1fr;gap:2.5rem}article:nth-child(even) .pic{order:0}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
@@ -95,7 +101,7 @@ footer{padding:4rem 0;color:var(--soft)}
 </header>
 <main>
 <div id="featured"></div>
-<div class="wrap more"><h2>More from the workshop</h2><button id="surprise">Surprise me</button></div>
+<div class="wrap more"><h2>More from the workshop</h2><div class="row"><button id="prev" aria-label="Scroll left">←</button><button id="next" aria-label="Scroll right">→</button><button id="surprise">Surprise me</button></div></div>
 <div id="list" class="wrap"></div>
 </main>
 <dialog id="sheet" aria-label="Project details"><button id="shut">Close</button><div id="body"></div></dialog>
@@ -162,10 +168,11 @@ function card(p){
     s.replaceChildren(img);
   };
   f.append(s);
+  function view(n){show(items[n]);s.append(el("span",{className:"count",textContent:(n+1)+"/"+items.length}))}
   if(items.length){
-    show(items[0]);
+    view(0);
     const row=el("div",{className:"thumbs"});
-    items.forEach((m,n)=>row.append(el("button",{textContent:m.yt?"▶ "+m.label:(m.video?"▶ Clip ":"Photo ")+(n+1),onclick:()=>show(m)})));
+    items.forEach((m,n)=>row.append(el("button",{textContent:m.yt?"▶ "+m.label:(m.video?"▶ Clip ":"Photo ")+(n+1),onclick:()=>view(n)})));
     if(items.length>1)f.append(row);
   }else s.append("Photo coming soon");
   w.append(t,f);a.append(w);return a;
@@ -175,13 +182,14 @@ function render(){
   for(const [id,d] of Object.entries(saved))merged[id]={...merged[id],...d,id};
   all=Object.values(merged).filter(p=>!p.hidden).sort((x,y)=>x.order-y.order);
   featured.replaceChildren();list.replaceChildren();
-  all.forEach(p=>{
-    const a=card(p);
+  all.forEach((p,i)=>{
+    const a=card(p),num="No. "+(i+1)+" of "+all.length;
+    a.append(el("div",{className:"wrap num",textContent:num}));
     if(p.featured){featured.append(a);return}
     const b=el("button",{className:"card"}),cover=el("span",{className:"cover"}),first=(p.media||[]).find(m=>m.type!=="video");
     b.style.setProperty("--c",p.c);
     cover.append(first?el("img",{src:url(first.id),alt:""}):"Photo coming soon");
-    b.append(cover,el("span",{className:"name",textContent:p.name}));
+    b.append(cover,el("span",{className:"name",textContent:p.name}),el("span",{className:"num",textContent:num}));
     b.onclick=()=>{body.replaceChildren(a);sheet.showModal();sheet.scrollTop=0};
     list.append(b);
   });
@@ -247,6 +255,8 @@ add.onclick=()=>openEditor(null);
 shut.onclick=()=>sheet.close();
 sheet.onclick=e=>{if(e.target===sheet)sheet.close()};
 sheet.onclose=()=>sheet.querySelectorAll("video").forEach(v=>v.pause());
+const slide=d=>list.scrollBy({left:d*list.clientWidth*.8,behavior:"smooth"});
+prev.onclick=()=>slide(-1);next.onclick=()=>slide(1);
 surprise.onclick=()=>{const c=list.children;if(c.length)c[Math.floor(Math.random()*c.length)].click()};
 // Marble race: a sketched track with a loop, driven by scrolling.
 const NS="http://www.w3.org/2000/svg",track=document.createElementNS(NS,"svg"),path=document.createElementNS(NS,"path"),sketch=document.createElementNS(NS,"path");
