@@ -205,7 +205,7 @@ function card(p){
       b.append(el("img",{src:"https://i.ytimg.com/vi/"+m.yt+"/hqdefault.jpg",alt:"",loading:"lazy"}),el("span",{textContent:"▶"}));
       b.onclick=()=>d.replaceChildren(el("iframe",{src:"https://www.youtube-nocookie.com/embed/"+m.yt+"?autoplay=1",title:m.label,allow:"autoplay; fullscreen; encrypted-media",allowFullscreen:true}));
       d.append(b);
-    }else if(m.video)d.append(el("video",{src:m.src,controls:true,playsInline:true,preload:"metadata"}));
+    }else if(m.video)d.append(el("video",{src:m.src,controls:true,autoplay:true,muted:true,playsInline:true,preload:"metadata"}));
     else{
       const img=el("img",{src:m.src,alt:p.name,loading:"lazy"});
       img.onclick=()=>{big.src=m.src;big.alt=p.name;box.showModal()};
