@@ -186,26 +186,33 @@ const FIRST=["CanSat","F1 reactive light frame","Wardrobe marble race","Pixel Qu
 const RACE="wardrobe-marble-race";
 const defaults=BASE.map(([name,,text,c],i)=>({id:slug(name),name,text,c,featured:FIRST.includes(name),order:FIRST.includes(name)?FIRST.indexOf(name):10+i}));
 let saved={},all=[],assets=false; // assets: true when the owner is signed in
+let autoplayCards=[];
+function syncAutoplay(){
+  const active=sheet.open?body.firstElementChild:[...featured.children].find(a=>{const r=a.getBoundingClientRect();return r.top<=innerHeight/2&&r.bottom>=innerHeight/2});
+  autoplayCards.forEach(a=>a.setAutoplay(a===active));
+}
 function card(p){
   const a=el("article"),w=el("div",{className:"wrap"}),t=el("div"),f=el("figure",{className:"pic"}),s=el("div",{className:"screen"});
   a.dataset.id=p.id;a.style.setProperty("--c",p.c);
   t.append(el("h2",{textContent:p.name}),el("p",{textContent:p.text||""}));
   [p.year,p.parts].filter(Boolean).forEach(x=>t.append(el("p",{className:"meta",textContent:x})));
-  [...(p.youtube||[]).map(y=>["▶ "+y.n,y.u]),[p.siteLabel||"Visit website",p.site],["View code on GitHub",p.github]].forEach(([label,href])=>{
+  [...(p.youtube||[]).map(y=>["Watch on YouTube: "+y.n,y.u]),[p.siteLabel||"Visit website",p.site],["View code on GitHub",p.github]].forEach(([label,href])=>{
     if(href&&href.startsWith("https://"))t.append(el("a",{href,target:"_blank",rel:"noopener",textContent:label}));
   });
   if(assets)t.append(el("button",{className:"edit",textContent:"Edit project",onclick:()=>openEditor(p)}));
-  const items=(p.media||[]).map(m=>({src:url(m.id),video:m.type==="video"}));
-  (p.youtube||[]).forEach(y=>{const k=y.u.match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/);if(k)items.push({yt:k[1],label:y.n})});
+  const items=(p.youtube||[]).map(y=>{const k=y.u.match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/);return k?{yt:k[1],label:y.n}:null}).filter(Boolean);
+  items.push(...(p.media||[]).map(m=>({src:url(m.id),video:m.type==="video"})));
   const strip=el("div",{className:"strip"});
+  const youtubePoster=m=>{
+    const poster=el("div",{className:"yt"});
+    poster.append(el("img",{src:"https://i.ytimg.com/vi/"+m.yt+"/hqdefault.jpg",alt:"",loading:"lazy"}),el("span",{textContent:"▶"}));
+    return poster;
+  };
+  const youtubeFrame=m=>el("iframe",{src:"https://www.youtube-nocookie.com/embed/"+m.yt+"?autoplay=1&mute=1&playsinline=1&controls=1",title:m.label,allow:"autoplay; fullscreen; encrypted-media",allowFullscreen:true});
   const slide=m=>{
     const d=el("div",{className:"slide"});
-    if(m.yt){
-      const b=el("button",{className:"yt",ariaLabel:"Play "+m.label});
-      b.append(el("img",{src:"https://i.ytimg.com/vi/"+m.yt+"/hqdefault.jpg",alt:"",loading:"lazy"}),el("span",{textContent:"▶"}));
-      b.onclick=()=>d.replaceChildren(el("iframe",{src:"https://www.youtube-nocookie.com/embed/"+m.yt+"?autoplay=1",title:m.label,allow:"autoplay; fullscreen; encrypted-media",allowFullscreen:true}));
-      d.append(b);
-    }else if(m.video)d.append(el("video",{src:m.src,controls:true,autoplay:true,muted:true,playsInline:true,preload:"metadata"}));
+    if(m.yt)d.append(youtubePoster(m));
+    else if(m.video)d.append(el("video",{src:m.src,controls:true,autoplay:true,muted:true,playsInline:true,preload:"metadata"}));
     else{
       const img=el("img",{src:m.src,alt:p.name,loading:"lazy"});
       img.onclick=()=>{big.src=m.src;big.alt=p.name;box.showModal()};
@@ -217,10 +224,21 @@ function card(p){
   const row=el("div",{className:"thumbs"}),count=el("span",{className:"count"});
   const prevB=el("button",{className:"arrow prev",textContent:"‹",ariaLabel:"Previous media",onclick:()=>view(at-1)});
   const nextB=el("button",{className:"arrow next",textContent:"›",ariaLabel:"Next media",onclick:()=>view(at+1)});
-  let at=0,wait;
+  let at=0,wait,autoplay=false;
+  function updateYoutube(){
+    items.forEach((m,i)=>{
+      if(!m.yt)return;
+      const d=strip.children[i],frame=d.querySelector("iframe");
+      if(autoplay&&i===at){if(!frame)d.replaceChildren(youtubeFrame(m))}
+      else if(frame)d.replaceChildren(youtubePoster(m));
+    });
+  }
+  a.setAutoplay=enabled=>{autoplay=enabled;updateYoutube()};
+  autoplayCards.push(a);
   function mark(n){
     if(n!==at){const old=strip.children[at];old?.querySelector("video")?.pause();const fr=old?.querySelector("iframe");if(fr)old.replaceWith(slide(items[at]))}
     at=n;count.textContent=(n+1)+"/"+items.length;
+    updateYoutube();
     prevB.disabled=n===0;nextB.disabled=n===items.length-1;
     [...row.children].forEach((b,i)=>b.setAttribute("aria-pressed",i===n));
     const b=row.children[n];
@@ -234,8 +252,7 @@ function card(p){
   a.step=d=>view(at+d);
   a.cur=()=>strip.children[at];
   if(items.length){
-    
-        items.forEach((m,n)=>row.append(el("button",{textContent:m.yt?"▶ "+m.label:(m.video?"▶ Clip ":"Photo ")+(n+1),onclick:()=>view(n)})));
+    items.forEach((m,n)=>row.append(el("button",{textContent:m.yt?"▶ "+m.label:(m.video?"▶ Clip ":"Photo ")+(n+1),onclick:()=>view(n)})));
     if(items.length>1)f.append(row);
     s.classList.add("has");strip.append(...items.map(slide));s.append(strip);
     if(items.length>1)s.append(count,prevB,nextB);
@@ -247,6 +264,7 @@ function render(){
   const merged=Object.fromEntries(defaults.map(p=>[p.id,p]));
   for(const [id,d] of Object.entries(saved))merged[id]={...merged[id],...d,id};
   all=Object.values(merged).filter(p=>!p.hidden).sort((x,y)=>x.order-y.order);
+  autoplayCards=[];
   featured.replaceChildren();list.replaceChildren();
   all.forEach((p,i)=>{
     const a=card(p),num="No. "+(i+1)+" of "+all.length;
@@ -256,9 +274,10 @@ function render(){
     b.style.setProperty("--c",p.c);
     cover.append(first?el("img",{src:url(first.id),alt:""}):"Photo coming soon");
     b.append(cover,el("span",{className:"name",textContent:p.name}),el("span",{className:"num",textContent:num}));
-    b.onclick=()=>{body.replaceChildren(a);sheet.showModal();sheet.scrollTop=0;a.step(0)};
+    b.onclick=()=>{body.replaceChildren(a);sheet.showModal();sheet.scrollTop=0;a.step(0);syncAutoplay()};
     list.append(b);
   });
+  syncAutoplay();
 }
 render();
 let editing=null,keep=[];
@@ -320,7 +339,7 @@ F("cancel").onclick=()=>editor.close();
 add.onclick=()=>openEditor(null);
 shut.onclick=()=>sheet.close();
 sheet.onclick=e=>{if(e.target===sheet)sheet.close()};
-sheet.onclose=()=>sheet.querySelectorAll("video").forEach(v=>v.pause());
+sheet.onclose=()=>{sheet.querySelectorAll("video").forEach(v=>v.pause());syncAutoplay()};
 const slide=d=>list.scrollBy({left:d*list.clientWidth*.8,behavior:"smooth"});
 prev.onclick=()=>slide(-1);next.onclick=()=>slide(1);
 surprise.onclick=()=>{const c=list.children;if(c.length)c[Math.floor(Math.random()*c.length)].click()};
@@ -360,7 +379,7 @@ const roll=()=>{
   marble.style.left=x-9+"px";marble.style.top=y-9+"px";marble.style.scale=size;marble.style.rotate=scrollY+"deg";
 };
 addEventListener("scroll",roll,{passive:true});
-addEventListener("resize",()=>{draw();roll()});
+addEventListener("resize",()=>{draw();roll();syncAutoplay()});
 function placeRace(){
   watch.disconnect();race=featured.querySelector(`[data-id="${RACE}"]`);
   if(race){race.style.position="relative";race.append(track,leds);watch.observe(race);draw()}
@@ -397,7 +416,7 @@ addEventListener("keydown",e=>{
 });
 const up=document.getElementById("top");
 up.onclick=()=>scrollTo(0,0);
-addEventListener("scroll",()=>up.hidden=scrollY<innerHeight,{passive:true});
+addEventListener("scroll",()=>{up.hidden=scrollY<innerHeight;syncAutoplay()},{passive:true});
 box.onclick=e=>{if(e.target===box)box.close()};
 </script>
 </body>
