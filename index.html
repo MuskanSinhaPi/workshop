@@ -212,7 +212,7 @@ function card(p){
   const slide=m=>{
     const d=el("div",{className:"slide"});
     if(m.yt)d.append(youtubePoster(m));
-    else if(m.video)d.append(el("video",{src:m.src,controls:true,autoplay:true,muted:true,playsInline:true,preload:"metadata"}));
+    else if(m.video)d.append(el("video",{src:m.src,controls:true,muted:true,playsInline:true,preload:"metadata"}));
     else{
       const img=el("img",{src:m.src,alt:p.name,loading:"lazy"});
       img.onclick=()=>{big.src=m.src;big.alt=p.name;box.showModal()};
@@ -233,12 +233,23 @@ function card(p){
       else if(frame)d.replaceChildren(youtubePoster(m));
     });
   }
-  a.setAutoplay=enabled=>{autoplay=enabled;updateYoutube()};
+  function updateMedia(){
+    updateYoutube();
+    items.forEach((m,i)=>{
+      if(!m.video)return;
+      const video=strip.children[i].querySelector("video");
+      if(autoplay&&i===at){
+        if(video.paused)video.play().catch(e=>{if(e.name!=="NotAllowedError"&&e.name!=="AbortError")console.error("Video playback failed",e)});
+      }else video.pause();
+    });
+  }
+  a.setAutoplay=enabled=>{if(autoplay===enabled)return;autoplay=enabled;updateMedia()};
   autoplayCards.push(a);
   function mark(n){
-    if(n!==at){const old=strip.children[at];old?.querySelector("video")?.pause();const fr=old?.querySelector("iframe");if(fr)old.replaceWith(slide(items[at]))}
+    const changed=n!==at;
+    if(changed){const old=strip.children[at];old?.querySelector("video")?.pause();const fr=old?.querySelector("iframe");if(fr)old.replaceWith(slide(items[at]))}
     at=n;count.textContent=(n+1)+"/"+items.length;
-    updateYoutube();
+    if(changed)updateMedia();
     prevB.disabled=n===0;nextB.disabled=n===items.length-1;
     [...row.children].forEach((b,i)=>b.setAttribute("aria-pressed",i===n));
     const b=row.children[n];
